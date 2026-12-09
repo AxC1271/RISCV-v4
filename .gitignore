@@ -1,0 +1,27 @@
+# Simulation outputs
+*.vcd
+*.fst
+*.vvp
+obj_dir/
+sim_build/
+
+# Python
+__pycache__/
+.venv/
+.pytest_cache/
+
+# Formal verification outputs
+formal_runs/
+
+# Synthesis and physical design
+build/
+runs/
+*.spef
+*.sdf
+*.gds
+
+# PDK installations
+pdks/
+
+# Operating system
+.DS_Store
