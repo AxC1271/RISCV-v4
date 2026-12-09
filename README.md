@@ -28,3 +28,13 @@ This project explores the following question:
 Previous coursework provided experience implementing portions of an out-of-order processor. This repository is a separate effort to design the complete CPU microarchitecture and DSP from scratch.
 
 The broader objective is not simply to build a more complicated processor, but to investigate which architectural mechanisms translate into useful performance once their implementation costs are considered.
+
+---
+
+## License
+
+RISCV-v4 is licensed under the Apache License, Version 2.0.
+
+See [LICENSE](LICENSE) for details.
+
+---
