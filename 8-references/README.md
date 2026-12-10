@@ -1,7 +1,7 @@
 # References
 
 The following references provide the theoretical foundations,
-architectural precedents, and technical specifications for Chimera.
+architectural precedents, and technical specifications for NOVA.
 References are provided in IEEE format.
 
 The literature covers superscalar out-of-order execution, register
