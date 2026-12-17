@@ -42,9 +42,29 @@ module srat (
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-        
-        end else begin
-        
+            for (int i = 0; i < 32; i++) begin
+                srat[i] <= i[5:0];
+                for (int c = 0; c < 4; c++) begin
+                    ckpt[c][i] <= 6'd0;
+                end
+            end
+        end else if (ckpt_restore) begin // branch mispredict
+            for (int i = 0; i < 32; i++) begin
+                srat[i] <= ckpt[ckpt_restore_id][i];
+            end
+        end else begin // normal operation
+            if (ckpt_save) begin
+                for (int i = 0; i < 32; i++) begin
+                    ckpt[ckpt_save_id][i] <= srat[i];
+                end
+            end
+            if (we[0] && (rd_a != 5'd0)) begin
+                srat[rd_a] <= new_rd_preg_a;
+            end
+
+            if (we[1] && (rd_b != 5'd0)) begin
+                srat[rd_b] <= new_rd_preg_b;
+            end
         end
     end
 
