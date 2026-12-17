@@ -2,6 +2,7 @@
 *.vcd
 *.fst
 *.vvp
+*.out
 obj_dir/
 sim_build/
 
