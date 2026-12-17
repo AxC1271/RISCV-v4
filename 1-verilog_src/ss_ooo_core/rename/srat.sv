@@ -61,7 +61,6 @@ module srat (
             if (we[0] && (rd_a != 5'd0)) begin
                 srat[rd_a] <= new_rd_preg_a;
             end
-
             if (we[1] && (rd_b != 5'd0)) begin
                 srat[rd_b] <= new_rd_preg_b;
             end
