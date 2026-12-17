@@ -25,3 +25,4 @@ pdks/
 
 # Operating system
 .DS_Store
+*.pdf

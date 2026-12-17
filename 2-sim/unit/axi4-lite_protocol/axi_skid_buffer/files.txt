@@ -1,0 +1,2 @@
+axi_skid_buffer_tb.sv
+../../../../1-verilog_src/axi4-lite_protocol/axi_skid_buffer.sv
