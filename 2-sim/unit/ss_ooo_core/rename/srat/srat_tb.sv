@@ -43,6 +43,7 @@ module srat_tb();
         .ckpt_restore_id(ckpt_restore_id)
     );
 
+    // first helper, boilerplate
     task automatic reset_dut();
         rst_n = 1'b0;
 
@@ -67,6 +68,23 @@ module srat_tb();
         @(negedge clk);
 
         rst_n = 1'b1;
+    endtask
+
+    // sets rs1_a, rs2_a ... at negedge
+    // or immediately after a reset/write,
+    // then compares all 6 outputs against
+    // expected values
+    task check_reads();
+
+    endtask
+    
+    // drives we, rd_a/new_rd_preg_a, 
+    // rd_b/new_rd_preg_b, ckpt_save, etc.
+    // on negedge clk, waits for posedge clk,
+    // then clears we, ckpt_save, and ckpt_restore
+    // back to 0 so nothing double fires
+    task step_write();
+
     endtask
 
     initial begin
