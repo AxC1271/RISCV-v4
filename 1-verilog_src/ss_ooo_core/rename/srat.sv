@@ -67,5 +67,4 @@ module srat (
             end
         end
     end
-
 endmodule

@@ -33,7 +33,7 @@ module free_list_tb();
         .rec_preg1(rec_preg1)
     );
 
-        // helper: reset DUT and clear all inputs
+    // helper: reset DUT and clear all inputs
     task automatic reset_dut();
         rst_n          = 1'b0;
         alloc_req      = 2'b00;

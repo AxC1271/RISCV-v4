@@ -1,0 +1,2 @@
+srat_tb.sv
+../../../../1-verilog_src/ss_ooo_core/rename/srat.sv
