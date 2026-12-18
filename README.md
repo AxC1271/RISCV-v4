@@ -1,4 +1,4 @@
-# Heterogeneous RISC-V + VLIW DSP SoC
+# NOVA: Nyquist OoO VLIW Architecture Heterogeneous SoC
 
 <p align="center">
     <img src="./8-references/ooo_diagram.jpeg">
