@@ -12,8 +12,9 @@ module decoder (
 
     // to issue / execute / LSU
     output logic [31:0] imm,
-    output logic [3:0]  alu_op,
+    output logic [4:0]  alu_op,
     output logic        use_imm,
+    output logic        is_muldiv,
     output logic        is_load,
     output logic        is_store,
     output logic        is_jal,
@@ -24,9 +25,11 @@ module decoder (
     output logic        illegal_instr
 );
 
-    // alu_op encoding:
-    // 0: ADD, 1: SUB, 2: SLL, 3: SLT, 4: SLTU,
-    // 5: XOR, 6: SRL, 7: SRA, 8: OR,  9: AND
+    // alu_op encoding (5-bit):
+    // RV32I:  0: ADD, 1: SUB, 2: SLL, 3: SLT, 4: SLTU,
+    //         5: XOR, 6: SRL, 7: SRA, 8: OR,  9: AND
+    // RV32M: 10: MUL, 11: MULH, 12: MULHSU, 13: MULHU,
+    //        14: DIV, 15: DIVU, 16: REM,    17: REMU
 
     // register fields
     always_comb begin
@@ -60,15 +63,16 @@ module decoder (
         endcase
     end
 
-    // control flags and ALU op
+    // control flags and ALU / M-extension op
     always_comb begin
         has_rs1       = 1'b0;
         has_rs2       = 1'b0;
         has_rd        = 1'b0;
         is_branch     = 1'b0;
 
-        alu_op        = 4'd0;
+        alu_op        = 5'd0;
         use_imm       = 1'b0;
+        is_muldiv     = 1'b0;
         is_load       = 1'b0;
         is_store      = 1'b0;
         is_jal        = 1'b0;
@@ -79,20 +83,39 @@ module decoder (
         illegal_instr = 1'b0;
 
         case (instr[6:0])
-            7'b0110011: begin // R-type (RV32I; RV32M shares this opcode w/ funct7 == 7'b0000001)
+            7'b0110011: begin // R-type (RV32I & RV32M)
                 has_rs1 = 1'b1;
                 has_rs2 = 1'b1;
                 has_rd  = 1'b1;
-                case (instr[14:12])
-                    3'b000: alu_op = instr[30] ? 4'd1 : 4'd0; // SUB : ADD
-                    3'b001: alu_op = 4'd2;                    // SLL
-                    3'b010: alu_op = 4'd3;                    // SLT
-                    3'b011: alu_op = 4'd4;                    // SLTU
-                    3'b100: alu_op = 4'd5;                    // XOR
-                    3'b101: alu_op = instr[30] ? 4'd7 : 4'd6; // SRA : SRL
-                    3'b110: alu_op = 4'd8;                    // OR
-                    3'b111: alu_op = 4'd9;                    // AND
-                endcase
+
+                if (instr[31:25] == 7'b0000001) begin
+                    // RV32M extension
+                    is_muldiv = 1'b1;
+                    case (instr[14:12])
+                        3'b000: alu_op = 5'd10; // MUL
+                        3'b001: alu_op = 5'd11; // MULH
+                        3'b010: alu_op = 5'd12; // MULHSU
+                        3'b011: alu_op = 5'd13; // MULHU
+                        3'b100: alu_op = 5'd14; // DIV
+                        3'b101: alu_op = 5'd15; // DIVU
+                        3'b110: alu_op = 5'd16; // REM
+                        3'b111: alu_op = 5'd17; // REMU
+                    endcase
+                end else if (instr[31:25] == 7'b0000000 || instr[31:25] == 7'b0100000) begin
+                    // RV32I base R-type
+                    case (instr[14:12])
+                        3'b000: alu_op = instr[30] ? 5'd1 : 5'd0; // SUB : ADD
+                        3'b001: alu_op = 5'd2;                    // SLL
+                        3'b010: alu_op = 5'd3;                    // SLT
+                        3'b011: alu_op = 5'd4;                    // SLTU
+                        3'b100: alu_op = 5'd5;                    // XOR
+                        3'b101: alu_op = instr[30] ? 5'd7 : 5'd6; // SRA : SRL
+                        3'b110: alu_op = 5'd8;                    // OR
+                        3'b111: alu_op = 5'd9;                    // AND
+                    endcase
+                end else begin
+                    illegal_instr = 1'b1;
+                end
             end
 
             7'b0010011: begin // I-type ALU
@@ -100,14 +123,14 @@ module decoder (
                 has_rd  = 1'b1;
                 use_imm = 1'b1;
                 case (instr[14:12])
-                    3'b000: alu_op = 4'd0;                    // ADDI
-                    3'b001: alu_op = 4'd2;                    // SLLI
-                    3'b010: alu_op = 4'd3;                    // SLTI
-                    3'b011: alu_op = 4'd4;                    // SLTIU
-                    3'b100: alu_op = 4'd5;                    // XORI
-                    3'b101: alu_op = instr[30] ? 4'd7 : 4'd6; // SRAI : SRLI
-                    3'b110: alu_op = 4'd8;                    // ORI
-                    3'b111: alu_op = 4'd9;                    // ANDI
+                    3'b000: alu_op = 5'd0;                    // ADDI
+                    3'b001: alu_op = 5'd2;                    // SLLI
+                    3'b010: alu_op = 5'd3;                    // SLTI
+                    3'b011: alu_op = 5'd4;                    // SLTIU
+                    3'b100: alu_op = 5'd5;                    // XORI
+                    3'b101: alu_op = instr[30] ? 5'd7 : 5'd6; // SRAI : SRLI
+                    3'b110: alu_op = 5'd8;                    // ORI
+                    3'b111: alu_op = 5'd9;                    // ANDI
                 endcase
             end
 
