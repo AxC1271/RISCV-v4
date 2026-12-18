@@ -24,17 +24,49 @@ module decoder (
     output logic        illegal_instr
 );
 
-    always_ff begin
-        rs1 = 5'd0;
-        rs2 = 5'd0;
-        rd  = 5'd0;
+    // alu_op encoding:
+    // 0: ADD, 1: SUB, 2: SLL, 3: SLT, 4: SLTU,
+    // 5: XOR, 6: SRL, 7: SRA, 8: OR,  9: AND
 
-        has_rs1   = 1'b0;
-        has_rs2   = 1'b0;
-        has_rd    = 1'b0;
-        is_branch = 1'b0;
+    // register fields
+    always_comb begin
+        rs1 = instr[19:15];
+        rs2 = instr[24:20];
+        rd  = instr[11:7];
+    end
 
-        imm           = 32'd0;
+    // sign-extended immediate generation
+    always_comb begin
+        case (instr[6:0])
+            // I-type: ALU imm, loads, JALR
+            7'b0010011,
+            7'b0000011,
+            7'b1100111: imm = {{20{instr[31]}}, instr[31:20]};
+
+            // S-type: stores
+            7'b0100011: imm = {{20{instr[31]}}, instr[31:25], instr[11:7]};
+
+            // B-type: branches
+            7'b1100011: imm = {{19{instr[31]}}, instr[31], instr[7], instr[30:25], instr[11:8], 1'b0};
+
+            // U-type: LUI, AUIPC
+            7'b0110111,
+            7'b0010111: imm = {instr[31:12], 12'd0};
+
+            // J-type: JAL
+            7'b1101111: imm = {{11{instr[31]}}, instr[31], instr[19:12], instr[20], instr[30:21], 1'b0};
+
+            default:    imm = 32'd0;
+        endcase
+    end
+
+    // control flags and ALU op
+    always_comb begin
+        has_rs1       = 1'b0;
+        has_rs2       = 1'b0;
+        has_rd        = 1'b0;
+        is_branch     = 1'b0;
+
         alu_op        = 4'd0;
         use_imm       = 1'b0;
         is_load       = 1'b0;
@@ -43,49 +75,89 @@ module decoder (
         is_jalr       = 1'b0;
         is_lui        = 1'b0;
         is_auipc      = 1'b0;
-        funct3        = 3'd0;
+        funct3        = instr[14:12];
         illegal_instr = 1'b0;
 
-
-
         case (instr[6:0])
-            7'b0110011: begin // R-type
-
+            7'b0110011: begin // R-type (RV32I; RV32M shares this opcode w/ funct7 == 7'b0000001)
+                has_rs1 = 1'b1;
+                has_rs2 = 1'b1;
+                has_rd  = 1'b1;
+                case (instr[14:12])
+                    3'b000: alu_op = instr[30] ? 4'd1 : 4'd0; // SUB : ADD
+                    3'b001: alu_op = 4'd2;                    // SLL
+                    3'b010: alu_op = 4'd3;                    // SLT
+                    3'b011: alu_op = 4'd4;                    // SLTU
+                    3'b100: alu_op = 4'd5;                    // XOR
+                    3'b101: alu_op = instr[30] ? 4'd7 : 4'd6; // SRA : SRL
+                    3'b110: alu_op = 4'd8;                    // OR
+                    3'b111: alu_op = 4'd9;                    // AND
+                endcase
             end
 
             7'b0010011: begin // I-type ALU
-
+                has_rs1 = 1'b1;
+                has_rd  = 1'b1;
+                use_imm = 1'b1;
+                case (instr[14:12])
+                    3'b000: alu_op = 4'd0;                    // ADDI
+                    3'b001: alu_op = 4'd2;                    // SLLI
+                    3'b010: alu_op = 4'd3;                    // SLTI
+                    3'b011: alu_op = 4'd4;                    // SLTIU
+                    3'b100: alu_op = 4'd5;                    // XORI
+                    3'b101: alu_op = instr[30] ? 4'd7 : 4'd6; // SRAI : SRLI
+                    3'b110: alu_op = 4'd8;                    // ORI
+                    3'b111: alu_op = 4'd9;                    // ANDI
+                endcase
             end
 
-            7'b0000011: begin // I-type Load
-
+            7'b0000011: begin // I-type Load (LB, LH, LW, LBU, LHU)
+                has_rs1 = 1'b1;
+                has_rd  = 1'b1;
+                use_imm = 1'b1;
+                is_load = 1'b1;
             end
 
-            7'b0100011: begin // S-type Store
-
+            7'b0100011: begin // S-type Store (SB, SH, SW)
+                has_rs1  = 1'b1;
+                has_rs2  = 1'b1;
+                use_imm  = 1'b1;
+                is_store = 1'b1;
             end
 
-            7'b1100011: begin // B-type Branch
-
+            7'b1100011: begin // B-type Branch (BEQ, BNE, BLT, BGE, BLTU, BGEU)
+                has_rs1   = 1'b1;
+                has_rs2   = 1'b1;
+                is_branch = 1'b1;
             end
 
             7'b1101111: begin // J-type (JAL)
-
+                has_rd  = 1'b1;
+                use_imm = 1'b1;
+                is_jal  = 1'b1;
             end
 
-            7'b1100111: begin // I-type (JALR)
-
+            7'b1100111: begin // I-type (JALR) — predicted target, so needs a checkpoint
+                has_rs1   = 1'b1;
+                has_rd    = 1'b1;
+                use_imm   = 1'b1;
+                is_jalr   = 1'b1;
+                is_branch = 1'b1;
             end
 
             7'b0110111: begin // U-type (LUI)
-
+                has_rd  = 1'b1;
+                use_imm = 1'b1;
+                is_lui  = 1'b1;
             end
 
             7'b0010111: begin // U-type (AUIPC)
-                
+                has_rd   = 1'b1;
+                use_imm  = 1'b1;
+                is_auipc = 1'b1;
             end
 
-            default: begin // illegal instruction
+            default: begin
                 illegal_instr = 1'b1;
             end
         endcase
