@@ -1,4 +1,4 @@
-module soc_nova (
+module nova_soc (
     input  logic clk,
     input  logic rst_n
 );
