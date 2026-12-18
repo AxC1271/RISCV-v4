@@ -1,0 +1,3 @@
+decode_stage_tb.sv
+../../../../1-verilog_src/ss_ooo_core/decode/decoder.sv
+../../../../1-verilog_src/ss_ooo_core/decode/decode_stage.sv

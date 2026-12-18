@@ -2,7 +2,7 @@
 
 A heterogeneous System-on-Chip (SoC) written in SystemVerilog combining an independently designed **2-way superscalar out-of-order RV32IM processor** with a programmable **4-slot VLIW digital signal processor (DSP)**. An **AXI4-Lite** interconnect connects the host CPU, DSP, memory, and peripheral controllers.
 
-> **Project Status:** Active development — completing integration testing for the `rename/` stage alongside the `decode/` subsystem and AXI4-Lite interconnect infrastructure.
+> **Project Status:** Active development — completing integration testing for the `rename/` stage alongside the `commit/` subsystem and AXI4-Lite interconnect infrastructure.
 
 ---
 
