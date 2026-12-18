@@ -58,3 +58,13 @@ Tests live in `2-sim/` following the standard pyramid:
   * Confirms `has_rd == 0` on stores and branches, `is_branch == 1` on branches/JALR, and `illegal_instr == 1` on unknown opcodes.
 * **Integration testing (`2-sim/integration/`):**
   * Once `rename_stage_tb.sv` is complete, `decode_stage` can be wired straight into `rename_stage` to verify real RV32I instruction pairs driving `alloc_req`, RAW/WAW bypass, and `split_branch_b`.
+
+  ---
+
+  ## Interface with the Rest of the Core
+
+* Upstream (fetch/): Supplies up to two 32-bit instructions (instr_a, instr_b) and their valid flags.
+
+* Downstream (rename/): Consumes valid, rs1, rs2, rd, has_rd, and is_branch directly, while returning rename_stall and split_branch_b.
+
+* Downstream (dispatch/ → issue/, execute/, lsu/): Receives the remaining decoded control fields and immediates alongside the renamed physical register tags.
