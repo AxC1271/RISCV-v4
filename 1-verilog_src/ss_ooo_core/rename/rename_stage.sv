@@ -4,9 +4,9 @@ module rename_stage (
 
 );
 
-    srat srat (
-        .clk(),
-        .rst_n(),
+    srat spec_rat (
+        .clk(clk),
+        .rst_n(rst_n),
 
         .rs1_a(),
         .rs2_a(),
@@ -34,8 +34,8 @@ module rename_stage (
     );
 
     free_list free_list (
-        .clk(),
-        .rst_n(),
+        .clk(clk),
+        .rst_n(rst_n),
         
         .alloc_req(),
         .alloc_ready(),
@@ -53,8 +53,8 @@ module rename_stage (
     );
 
     recovery_buffer recovery_buffer (
-        .clk(),
-        .rst_n(),
+        .clk(clk),
+        .rst_n(rst_n),
 
         .push_valid(),
         .push_preg0(),
