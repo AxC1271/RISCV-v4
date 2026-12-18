@@ -2,7 +2,7 @@ module rename_stage (
     input  logic clk,
     input  logic rst_n,
 
-    // from Decode (upstream)
+    // from decode (upstream)
     input  logic       valid_a, valid_b,
     input  logic [4:0] rs1_a, rs2_a, rd_a,
     input  logic [4:0] rs1_b, rs2_b, rd_b,
