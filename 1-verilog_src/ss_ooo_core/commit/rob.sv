@@ -61,7 +61,10 @@ module rob (
     output logic [3:0] head_exc_code_b,
 
     // commit advance
-    output logic [1:0] retire_en
+    input  logic [1:0] retire_en
 );
+
+	always_ff @(posedge clk or negedge rst_n) begin
+	end
 
 endmodule
