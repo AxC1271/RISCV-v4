@@ -1,8 +1,8 @@
 # NOVA: Nyquist OoO VLIW Architecture Heterogeneous SoC
 
-A heterogeneous System-on-Chip (SoC) written in SystemVerilog combining an independently designed **2-way superscalar out-of-order RV32IM processor** with a programmable **4-slot VLIW digital signal processor (DSP)**. An **AXI4-Lite** interconnect connects the host CPU, DSP, memory, and peripheral controllers.
+A heterogeneous System-on-Chip (SoC) written in SystemVerilog combining an independently designed **2-way superscalar out-of-order RV32IM processor** [\[14\]](#ref-14) with a programmable **4-slot VLIW digital signal processor (DSP)**. An **AXI4-Lite** interconnect [\[16\]](#ref-16) connects the host CPU, DSP, memory, and peripheral controllers.
 
-> **Project Status:** Active development — completing integration testing for the `rename/` stage alongside the `/` subsystem and AXI4-Lite interconnect infrastructure.
+> **Project Status:** Active development — completing integration testing for the `rename/` stage alongside the `commit/` subsystem and AXI4-Lite interconnect infrastructure.
 
 ---
 
@@ -65,6 +65,32 @@ The host processor is decomposed into eight modular subsystems designed for isol
 | 6 | **`execute/`** | Planned | `prf.sv`, `alu.sv`, `branch_unit.sv`, `execute_stage.sv` — 48-entry Physical Register File, dual ALUs, branch resolution/redirect, and CDB broadcast. |
 | 7 | **`fetch/`** | Planned | `fetch_stage.sv`, `bht.sv`, `btb.sv` — PC generation, instruction memory fetch, `split_branch_b` hold/shift register, and dynamic branch prediction. |
 | 8 | **`lsu/`** | Planned | `store_buffer.sv`, `load_queue.sv`, `lsu_stage.sv` — Speculative store buffering, load-to-store forwarding, and memory ordering. |
+
+---
+
+## VLIW DSP Accelerator (`1-verilog_src/vliw_dsp/`)
+
+A programmable, statically scheduled **4-slot VLIW DSP** designed for regular, compute-intensive kernels (e.g., FIR/IIR filtering, dot products, matrix/vector math) where software can expose parallelism deterministically without dynamic scheduling overhead [\[10\]](#ref-10), [\[11\]](#ref-11), [\[12\]](#ref-12), [\[13\]](#ref-13).
+
+| Subsystem | Status | Planned Role & Key Blocks |
+| --- | --- | --- |
+| **Bundle Fetch & Decode** | Planned | 4-slot instruction bundle fetch, static slot routing, and local instruction memory interface. |
+| **Multi-Port Register File** | Planned | Shared register bank supporting parallel operand reads/writes across active VLIW execution slots. |
+| **Execution Units** | Planned | Parallel MAC / ALU / load-store / branch slots for single-bundle multi-op throughput. |
+| **AXI4-Lite Control Interface** | Planned | Memory-mapped control/status registers (CSRs), kernel start/done handshaking, and scratchpad/data access. |
+
+---
+
+## AXI4-Lite Interconnect & SoC Integration (`1-verilog_src/axi4lite_protocol/`)
+
+An **AXI4-Lite** crossbar/bus fabric [\[16\]](#ref-16) linking the host CPU, VLIW accelerator, memory, and memory-mapped peripherals using the standard five-channel handshake (`AW`, `W`, `B`, `AR`, `R`).
+
+| Component | Role |
+| --- | --- |
+| **Host Master (`ss_ooo_core`)** | Issues instruction/data reads, committed store writes, and MMIO configuration accesses to the DSP and peripherals. |
+| **AXI4-Lite Arbiter / Address Decoder** | Decodes address ranges across SRAM, `vliw_dsp` CSRs/scratchpad, and peripheral slaves; handles backpressure via `VALID`/`READY` handshakes. |
+| **Accelerator Slave (`vliw_dsp`)** | Exposes start/stop, status, and data-transfer registers to the RV32IM host core. |
+| **Memory & Peripherals** | Instruction/data SRAM and basic memory-mapped I/O (e.g., UART/timer) for bare-metal workloads and benchmarks. |
 
 ---
 
@@ -193,5 +219,3 @@ External literature is cited throughout the architecture documentation using the
 ## License
 
 NOVA is licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE) for details.
-
----
