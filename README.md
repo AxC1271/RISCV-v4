@@ -2,7 +2,7 @@
 
 A heterogeneous System-on-Chip (SoC) written in SystemVerilog combining an independently designed **2-way superscalar out-of-order RV32IM processor** with a programmable **4-slot VLIW digital signal processor (DSP)**. An **AXI4-Lite** interconnect connects the host CPU, DSP, memory, and peripheral controllers.
 
-> **Project Status:** Active development — completing integration testing for the `rename/` stage alongside the `commit/` subsystem and AXI4-Lite interconnect infrastructure.
+> **Project Status:** Active development — completing integration testing for the `rename/` stage alongside the `/` subsystem and AXI4-Lite interconnect infrastructure.
 
 ---
 
@@ -57,9 +57,9 @@ The host processor is decomposed into eight modular subsystems designed for isol
 
 | Order | Subsystem | Status | Key Modules & Role |
 | ---: | --- | --- | --- |
-| 1 | **`rename/`** | Integration testing | `free_list.sv`, `srat.sv`, `recovery_buffer.sv`, `rename_stage.sv` — 64-bit physical register allocation, 4-checkpoint SRAT, intra-bundle RAW/WAW bypass, branch-in-lane-`b` splitting, and wrong-path recovery FIFO. |
-| 2 | **`decode/`** | In progress | `decoder.sv`, `decode_stage.sv` — Dual combinational RV32I decoders extracting register indices, sign-extended immediates, operand flags, and branch/memory control signals. |
-| 3 | **`commit/`** | Planned | `rob.sv`, `crat.sv`, `commit_stage.sv` — 16-entry circular Reorder Buffer for in-order retirement, precise exception/misprediction squash, and Committed RAT state [\[5\]](#ref-5). |
+| 1 | **`rename/`** | Integration testing | `free_list.sv`, `srat.sv`, `recovery_buffer.sv`, `rename_stage.sv` — 6-bit physical register allocation (48-entry PRF), 4-checkpoint SRAT, intra-bundle RAW/WAW bypass, branch-in-lane-`b` splitting, and wrong-path recovery FIFO. |
+| 2 | **`decode/`** | Integration testing | `decoder.sv`, `decode_stage.sv` — Dual combinational RV32I decoders extracting register indices, sign-extended immediates, operand flags, and branch/memory control signals. |
+| 3 | **`commit/`** | Integration testing | `rob.sv`, `crat.sv`, `commit_stage.sv` — 16-entry circular Reorder Buffer for in-order retirement, precise exception/misprediction squash, and Committed RAT state [\[5\]](#ref-5). |
 | 4 | **`dispatch/`** | Planned | `dispatch_stage.sv` — Routing and backpressure glue between `rename/`, `commit/`, `issue/`, and `lsu/`. |
 | 5 | **`issue/`** | Planned | `issue_queue.sv`, `select_arbiter.sv`, `issue_stage.sv` — Operand ready tracking, CDB tag wakeup, and 2-way instruction select [\[7\]](#ref-7). |
 | 6 | **`execute/`** | Planned | `prf.sv`, `alu.sv`, `branch_unit.sv`, `execute_stage.sv` — 48-entry Physical Register File, dual ALUs, branch resolution/redirect, and CDB broadcast. |
@@ -174,7 +174,7 @@ The following references provide the theoretical foundations, architectural prec
 
 <a id="ref-15"></a> \[15\] N. Binkert et al., "The gem5 simulator," *ACM SIGARCH Computer Architecture News*, vol. 39, no. 2, pp. 1–7, May 2011, doi: [10.1145/2024716.2024718](https://doi.org/10.1145/2024716.2024718).
 
-<a id="ref-16"></a> \[16\] OpenCores, *WISHBONE System-on-Chip (SoC) Interconnection Architecture for Portable IP Cores*, rev. B.4, 2010. [Specification](https://cdn.opencores.org/downloads/wbspec_b4.pdf)
+<a id="ref-16"></a> \[16\] Arm Ltd., *AMBA AXI and ACE Protocol Specification*, doc. IHI 0022, Arm Architecture Reference Manual. [Specification](https://developer.arm.com/documentation/ihi0022/latest/)
 
 ### Verification and Implementation Documentation
 
