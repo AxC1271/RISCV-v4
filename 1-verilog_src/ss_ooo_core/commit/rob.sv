@@ -109,10 +109,15 @@ module rob (
         e.old_rd_preg  = old_rd_preg;
         e.is_store     = is_store;
         e.is_branch    = is_branch;
-        e.is_exception = 1'b0;
+        e.exception    = 1'b0;
         e.exc_code     = 4'd0;
         return e;
     endfunction
+
+    // handle combinational assignments here
+    always_comb begin
+        rob_full = ({~tail_ptr[4], tail_ptr[3:0]} == head_ptr);
+    end
 
     // handle state machine here
     always_ff @(posedge clk or negedge rst_n) begin
@@ -142,7 +147,16 @@ module rob (
 	always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             for (int i = 0; i < 16; i++) begin
-                entries[i].valid = 1'b0;
+                entries[i].valid <= 1'b0;
+                head_ptr         <= 5'd0;
+                tail_ptr         <= 5'd0;
+            end else if (curr_state == SQUASHING) begin 
+                // squashing takes priority over normal operations
+                
+            end else begin
+                case (we)
+                    
+                endcase
             end
         end
 	end
