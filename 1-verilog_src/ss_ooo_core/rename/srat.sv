@@ -44,9 +44,6 @@ module srat (
         if (!rst_n) begin
             for (int i = 0; i < 32; i++) begin
                 srat[i] <= i[5:0];
-                for (int c = 0; c < 4; c++) begin
-                    ckpt[c][i] <= 6'd0;
-                end
             end
         end else if (ckpt_restore) begin // branch mispredict
             for (int i = 0; i < 32; i++) begin
