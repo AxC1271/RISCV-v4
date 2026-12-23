@@ -10,13 +10,15 @@ module crat (
     input  logic [5:0] new_rd_preg_b,
 
     // restore rat on exception or interrupt
-    output logic [5:0] crat_out [31:0]
+    output logic [31:0][5:0] crat_out
 );
 
     logic [5:0] crat [31:0];
 
     always_comb begin
-        crat_out = crat;
+        for (int i = 0; i < 32; i++) begin
+            crat_out[i] = crat[i];
+        end
     end
 
     always_ff @(posedge clk or negedge rst_n) begin

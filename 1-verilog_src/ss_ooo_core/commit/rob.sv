@@ -159,7 +159,7 @@ module rob (
         head_exc[1]        = entries[head_ptr[3:0] + 4'd1].exception;
         head_exc_code_b    = entries[head_ptr[3:0] + 4'd1].exc_code;
 
-        // 2-wide tail walkback calculation for SQUASHING state
+        // 2-wide tail walkback calculation for squashing state
         // squash_rob_idx is the mispredicted branch itself (which stays valid)
         // we walk tail_ptr back until tail_ptr[3:0] == squash_rob_idx + 4'd1
         tail_m1 = tail_ptr - 5'd1;
