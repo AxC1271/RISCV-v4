@@ -20,9 +20,9 @@ module rob (
     input  logic       alloc_is_branch_a,
     input  logic       alloc_is_branch_b,
 
-    // rob status flags for alloc 
-    // either rob is full or squashing
-    output logic       rob_full, 
+    // rob status flags for alloc
+    // either rob cannot accept 2 entries or is squashing
+    output logic       rob_full,
     output logic       can_alloc_1,
     output logic [3:0] alloc_idx_a,
     output logic [3:0] alloc_idx_b,
@@ -39,7 +39,7 @@ module rob (
     // branch mispredict metadata
     input  logic       squash_valid,
     input  logic [3:0] squash_rob_idx,
-    
+
     // to recovery buffer
     output logic [1:0] rec_push_valid,
     output logic [5:0] rec_push_preg0,
@@ -64,27 +64,24 @@ module rob (
     input  logic [1:0] retire_en
 );
 
-    typedef enum logic { 
+    typedef enum logic {
         NORMAL,
         SQUASHING
     } rob_state_t;
 
     rob_state_t curr_state, next_state;
 
-    typedef struct packed {
-        logic       valid;
-        logic       done;
-        logic       has_rd;
-        logic [4:0] rd;
-        logic [5:0] new_rd_preg;
-        logic [5:0] old_rd_preg;
-        logic       is_store;
-        logic       is_branch;
-        logic       exception;
-        logic [3:0] exc_code;
-    } rob_entry_t;
-    
-    rob_entry_t entries [15:0];    
+    // Parallel arrays for iverilog -g2012 compatibility
+    logic       ent_valid       [15:0];
+    logic       ent_done        [15:0];
+    logic       ent_has_rd      [15:0];
+    logic [4:0] ent_rd          [15:0];
+    logic [5:0] ent_new_rd_preg [15:0];
+    logic [5:0] ent_old_rd_preg [15:0];
+    logic       ent_is_store    [15:0];
+    logic       ent_is_branch   [15:0];
+    logic       ent_exception   [15:0];
+    logic [3:0] ent_exc_code    [15:0];
 
     logic [4:0] head_ptr, tail_ptr;
     logic [3:0] squash_target_idx;
@@ -92,7 +89,6 @@ module rob (
     // internal status & pointer math
     logic [4:0] used_entries;
     logic [4:0] free_entries;
-    logic       is_full_raw;
     logic       is_empty_raw;
 
     // 2-wide walkback helper signals
@@ -101,67 +97,42 @@ module rob (
     logic       can_walk_1, can_walk_2;
     logic       squash_done;
 
-    function automatic rob_entry_t insert_entry (
-        input  logic       has_rd,
-        input  logic [4:0] rd,
-        input  logic [5:0] new_rd_preg,
-        input  logic [5:0] old_rd_preg,
-        input  logic       is_store,
-        input  logic       is_branch
-    );
-        rob_entry_t e;
-        e.valid        = 1'b1;
-        e.done         = 1'b0;
-        e.has_rd       = has_rd;
-        e.rd           = rd;
-        e.new_rd_preg  = new_rd_preg;
-        e.old_rd_preg  = old_rd_preg;
-        e.is_store     = is_store;
-        e.is_branch    = is_branch;
-        e.exception    = 1'b0;
-        e.exc_code     = 4'd0;
-        return e;
-    endfunction
-
-
     always_comb begin
         // occupancy calculation using wrap-bit pointers
         used_entries = tail_ptr - head_ptr;
         free_entries = 5'd16 - used_entries;
-        is_full_raw  = (used_entries == 5'd16);
         is_empty_raw = (used_entries == 5'd0);
 
-        // allocation availability (block allocation during squash or flush trigger)
-        rob_full    = is_full_raw || (curr_state == SQUASHING) || squash_valid;
+        // allocation availability (block 2-wide alloc if < 2 free, squashing, or flush trigger)
+        rob_full    = (free_entries < 5'd2) || (curr_state == SQUASHING) || squash_valid;
         can_alloc_1 = (free_entries >= 5'd1) && (curr_state == NORMAL) && !squash_valid;
 
         alloc_idx_a = tail_ptr[3:0];
         alloc_idx_b = tail_ptr[3:0] + 4'd1;
 
         // commit / head readouts (2-wide)
-        head_valid[0]      = (curr_state == NORMAL) && entries[head_ptr[3:0]].valid;
-        head_done[0]       = entries[head_ptr[3:0]].done;
-        head_has_rd[0]     = entries[head_ptr[3:0]].has_rd;
-        head_rd_a          = entries[head_ptr[3:0]].rd;
-        head_new_rd_preg_a = entries[head_ptr[3:0]].new_rd_preg;
-        head_old_rd_preg_a = entries[head_ptr[3:0]].old_rd_preg;
-        head_is_store[0]   = entries[head_ptr[3:0]].is_store;
-        head_exc[0]        = entries[head_ptr[3:0]].exception;
-        head_exc_code_a    = entries[head_ptr[3:0]].exc_code;
+        head_valid[0]      = (curr_state == NORMAL) && ent_valid[head_ptr[3:0]];
+        head_done[0]       = ent_done[head_ptr[3:0]];
+        head_has_rd[0]     = ent_has_rd[head_ptr[3:0]];
+        head_rd_a          = ent_rd[head_ptr[3:0]];
+        head_new_rd_preg_a = ent_new_rd_preg[head_ptr[3:0]];
+        head_old_rd_preg_a = ent_old_rd_preg[head_ptr[3:0]];
+        head_is_store[0]   = ent_is_store[head_ptr[3:0]];
+        head_exc[0]        = ent_exception[head_ptr[3:0]];
+        head_exc_code_a    = ent_exc_code[head_ptr[3:0]];
 
-        head_valid[1]      = (curr_state == NORMAL) && (used_entries >= 5'd2) && entries[head_ptr[3:0] + 4'd1].valid;
-        head_done[1]       = entries[head_ptr[3:0] + 4'd1].done;
-        head_has_rd[1]     = entries[head_ptr[3:0] + 4'd1].has_rd;
-        head_rd_b          = entries[head_ptr[3:0] + 4'd1].rd;
-        head_new_rd_preg_b = entries[head_ptr[3:0] + 4'd1].new_rd_preg;
-        head_old_rd_preg_b = entries[head_ptr[3:0] + 4'd1].old_rd_preg;
-        head_is_store[1]   = entries[head_ptr[3:0] + 4'd1].is_store;
-        head_exc[1]        = entries[head_ptr[3:0] + 4'd1].exception;
-        head_exc_code_b    = entries[head_ptr[3:0] + 4'd1].exc_code;
+        head_valid[1]      = (curr_state == NORMAL) && (used_entries >= 5'd2) && ent_valid[head_ptr[3:0] + 4'd1];
+        head_done[1]       = ent_done[head_ptr[3:0] + 4'd1];
+        head_has_rd[1]     = ent_has_rd[head_ptr[3:0] + 4'd1];
+        head_rd_b          = ent_rd[head_ptr[3:0] + 4'd1];
+        head_new_rd_preg_b = ent_new_rd_preg[head_ptr[3:0] + 4'd1];
+        head_old_rd_preg_b = ent_old_rd_preg[head_ptr[3:0] + 4'd1];
+        head_is_store[1]   = ent_is_store[head_ptr[3:0] + 4'd1];
+        head_exc[1]        = ent_exception[head_ptr[3:0] + 4'd1];
+        head_exc_code_b    = ent_exc_code[head_ptr[3:0] + 4'd1];
 
-        // 2-wide tail walkback calculation for squashing state
-        // squash_rob_idx is the mispredicted branch itself (which stays valid)
-        // we walk tail_ptr back until tail_ptr[3:0] == squash_rob_idx + 4'd1
+        // 2-wide tail walkback calculation for SQUASHING state
+        // squash_target_idx is the mispredicted branch itself (which stays valid)
         tail_m1 = tail_ptr - 5'd1;
         tail_m2 = tail_ptr - 5'd2;
         idx_m1  = tail_m1[3:0];
@@ -171,28 +142,28 @@ module rob (
         can_walk_2  = can_walk_1 && (used_entries >= 5'd2) && (idx_m2 != squash_target_idx);
         squash_done = (curr_state == SQUASHING) && (!can_walk_1);
 
-        // push speculative new_rd_pregs back to free list / recovery buffer as we walk backwards
+        // push speculative new_rd_pregs back to recovery buffer (skip x0)
         rec_push_valid = 2'b00;
         rec_push_preg0 = 6'd0;
         rec_push_preg1 = 6'd0;
 
         if (can_walk_1) begin
-            rec_push_valid[0] = entries[idx_m1].valid && entries[idx_m1].has_rd;
-            rec_push_preg0    = entries[idx_m1].new_rd_preg;
+            rec_push_valid[0] = ent_valid[idx_m1] && ent_has_rd[idx_m1] && (ent_rd[idx_m1] != 5'd0);
+            rec_push_preg0    = ent_new_rd_preg[idx_m1];
         end
         if (can_walk_2) begin
-            rec_push_valid[1] = entries[idx_m2].valid && entries[idx_m2].has_rd;
-            rec_push_preg1    = entries[idx_m2].new_rd_preg;
+            rec_push_valid[1] = ent_valid[idx_m2] && ent_has_rd[idx_m2] && (ent_rd[idx_m2] != 5'd0);
+            rec_push_preg1    = ent_new_rd_preg[idx_m2];
         end
     end
 
-    // just handle state machine here
+    // state register
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) curr_state <= NORMAL;
         else        curr_state <= next_state;
     end
 
-    // simple combinational block to determine next state
+    // next-state logic
     always_comb begin
         next_state = curr_state;
         case (curr_state)
@@ -210,85 +181,91 @@ module rob (
         endcase
     end
 
-
     logic [1:0] num_retire;
     logic [1:0] num_alloc;
 
     always_comb begin
-        // retire_en[0] = retire 1, retire_en == 2'b11 = retire 2
-        if (retire_en == 2'b11)      num_retire = 2'd2;
-        else if (retire_en[0])       num_retire = 2'd1;
-        else                         num_retire = 2'd0;
+        if (retire_en == 2'b11)   num_retire = 2'd2;
+        else if (retire_en[0])    num_retire = 2'd1;
+        else                      num_retire = 2'd0;
 
-        // alloc_valid[0] = alloc 1, alloc_valid == 2'b11 = alloc 2
-        if (alloc_valid == 2'b11)    num_alloc = 2'd2;
-        else if (alloc_valid[0])     num_alloc = 2'd1;
-        else                         num_alloc = 2'd0;
+        if (alloc_valid == 2'b11) num_alloc = 2'd2;
+        else if (alloc_valid[0])  num_alloc = 2'd1;
+        else                      num_alloc = 2'd0;
     end
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             for (int i = 0; i < 16; i++) begin
-                entries[i].valid <= 1'b0;
+                ent_valid[i] <= 1'b0;
             end
             head_ptr          <= 5'd0;
             tail_ptr          <= 5'd0;
             squash_target_idx <= 4'd0;
         end else begin
-            // i wanna latch squash target on mispredict trigger
+            // latch squash target on mispredict trigger
             if (curr_state == NORMAL && squash_valid) begin
                 squash_target_idx <= squash_rob_idx;
             end
 
-            // 2. writeback (common data bus or lsu)
-            if (wb_valid[0] && entries[wb_rob_idx_a].valid) begin
-                entries[wb_rob_idx_a].done      <= 1'b1;
-                entries[wb_rob_idx_a].exception <= wb_exc_a;
-                entries[wb_rob_idx_a].exc_code  <= wb_exc_code_a;
+            // writeback (common data bus or lsu)
+            if (wb_valid[0] && ent_valid[wb_rob_idx_a]) begin
+                ent_done[wb_rob_idx_a]      <= 1'b1;
+                ent_exception[wb_rob_idx_a] <= wb_exc_a;
+                ent_exc_code[wb_rob_idx_a]  <= wb_exc_code_a;
             end
-            if (wb_valid[1] && entries[wb_rob_idx_b].valid) begin
-                entries[wb_rob_idx_b].done      <= 1'b1;
-                entries[wb_rob_idx_b].exception <= wb_exc_b;
-                entries[wb_rob_idx_b].exc_code  <= wb_exc_code_b;
+            if (wb_valid[1] && ent_valid[wb_rob_idx_b]) begin
+                ent_done[wb_rob_idx_b]      <= 1'b1;
+                ent_exception[wb_rob_idx_b] <= wb_exc_b;
+                ent_exc_code[wb_rob_idx_b]  <= wb_exc_code_b;
             end
 
             if (curr_state == SQUASHING) begin
-                // here i'd walk backwards on the tail 2 entries/cycle 
-                // until reaching squash_target_idx
+                // walk backwards 2 entries/cycle until reaching squash_target_idx
                 if (can_walk_2) begin
-                    entries[idx_m1].valid <= 1'b0;
-                    entries[idx_m2].valid <= 1'b0;
-                    tail_ptr              <= tail_m2;
+                    ent_valid[idx_m1] <= 1'b0;
+                    ent_valid[idx_m2] <= 1'b0;
+                    tail_ptr          <= tail_m2;
                 end else if (can_walk_1) begin
-                    entries[idx_m1].valid <= 1'b0;
-                    tail_ptr              <= tail_m1;
+                    ent_valid[idx_m1] <= 1'b0;
+                    tail_ptr          <= tail_m1;
                 end
             end else begin
                 // normal operation: retire at head, allocate at tail
                 if (!squash_valid) begin
                     // normal commit/retire
                     if (num_retire >= 2'd1) begin
-                        entries[head_ptr[3:0]].valid <= 1'b0;
+                        ent_valid[head_ptr[3:0]] <= 1'b0;
                     end
                     if (num_retire == 2'd2) begin
-                        entries[head_ptr[3:0] + 4'd1].valid <= 1'b0;
+                        ent_valid[head_ptr[3:0] + 4'd1] <= 1'b0;
                     end
                     head_ptr <= head_ptr + {3'd0, num_retire};
 
                     // dispatch and allocate
                     if (num_alloc >= 2'd1) begin
-                        entries[alloc_idx_a] <= insert_entry(
-                            alloc_has_rd_a, alloc_rd_a,
-                            alloc_new_rd_preg_a, alloc_old_rd_preg_a,
-                            alloc_is_store_a, alloc_is_branch_a
-                        );
+                        ent_valid[alloc_idx_a]       <= 1'b1;
+                        ent_done[alloc_idx_a]        <= 1'b0;
+                        ent_has_rd[alloc_idx_a]      <= alloc_has_rd_a;
+                        ent_rd[alloc_idx_a]          <= alloc_rd_a;
+                        ent_new_rd_preg[alloc_idx_a] <= alloc_new_rd_preg_a;
+                        ent_old_rd_preg[alloc_idx_a] <= alloc_old_rd_preg_a;
+                        ent_is_store[alloc_idx_a]    <= alloc_is_store_a;
+                        ent_is_branch[alloc_idx_a]   <= alloc_is_branch_a;
+                        ent_exception[alloc_idx_a]   <= 1'b0;
+                        ent_exc_code[alloc_idx_a]    <= 4'd0;
                     end
                     if (num_alloc == 2'd2) begin
-                        entries[alloc_idx_b] <= insert_entry(
-                            alloc_has_rd_b, alloc_rd_b,
-                            alloc_new_rd_preg_b, alloc_old_rd_preg_b,
-                            alloc_is_store_b, alloc_is_branch_b
-                        );
+                        ent_valid[alloc_idx_b]       <= 1'b1;
+                        ent_done[alloc_idx_b]        <= 1'b0;
+                        ent_has_rd[alloc_idx_b]      <= alloc_has_rd_b;
+                        ent_rd[alloc_idx_b]          <= alloc_rd_b;
+                        ent_new_rd_preg[alloc_idx_b] <= alloc_new_rd_preg_b;
+                        ent_old_rd_preg[alloc_idx_b] <= alloc_old_rd_preg_b;
+                        ent_is_store[alloc_idx_b]    <= alloc_is_store_b;
+                        ent_is_branch[alloc_idx_b]   <= alloc_is_branch_b;
+                        ent_exception[alloc_idx_b]   <= 1'b0;
+                        ent_exc_code[alloc_idx_b]    <= 4'd0;
                     end
                     tail_ptr <= tail_ptr + {3'd0, num_alloc};
                 end
